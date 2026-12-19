@@ -1,0 +1,72 @@
+name: Android APK
+
+# Builds a release APK for sharing outside the Play Store.
+# Run it by hand: Actions tab -> Android APK -> Run workflow.
+#
+# The APK that comes out is signed with the template debug key. Re-sign it with
+# the release keystore before giving it to anyone (see the keystore notes kept
+# outside this repo); phones only accept updates signed with the same key.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_API_URL: https://api.v3care.in
+      EXPO_PUBLIC_STORAGE_URL: https://storage.googleapis.com/v3care-uploads
+      EXPO_PUBLIC_SUPPORT_PHONE: '9880778585'
+      EXPO_PUBLIC_SUPPORT_WHATSAPP: '9880778585'
+      EXPO_PUBLIC_GOOGLE_MAPS_KEY: ${{ secrets.EXPO_PUBLIC_GOOGLE_MAPS_KEY }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the Maps key secret is set
+        run: |
+          if [ -z "$EXPO_PUBLIC_GOOGLE_MAPS_KEY" ]; then
+            echo "::error::Add the EXPO_PUBLIC_GOOGLE_MAPS_KEY repository secret; address search needs it."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate the native Android project
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build the release APK
+        working-directory: android
+        env:
+          NODE_ENV: production
+        run: >
+          ./gradlew assembleRelease
+          -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+          -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+          -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease
+          --no-daemon --console=plain
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v3care-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14

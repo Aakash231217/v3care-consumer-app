@@ -39,3 +39,10 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# local env (every variant holds the Maps key; only the example is committed)
+.env
+.env.*
+!.env.example
+.expo-export-check/
+expo-dev.log
