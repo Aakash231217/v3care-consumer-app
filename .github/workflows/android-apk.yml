@@ -9,6 +9,10 @@ name: Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      architectures:
+        description: CPU types to include. Phones are arm; x86_64 is only for emulators.
+        default: armeabi-v7a,arm64-v8a
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -57,9 +61,10 @@ jobs:
         working-directory: android
         env:
           NODE_ENV: production
+          ARCHITECTURES: ${{ inputs.architectures }}
         run: >
           ./gradlew assembleRelease
-          -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+          -PreactNativeArchitectures="$ARCHITECTURES"
           -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
           -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease
           --no-daemon --console=plain
